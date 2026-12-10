@@ -342,19 +342,24 @@ function apiCall(action,args=[]){return new Promise((resolve,reject)=>{
  const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify(payload);form.appendChild(input);
  let finished=false;const cleanup=()=>{window.removeEventListener('message',onMessage);form.remove();iframe.remove();};
  const timer=setTimeout(()=>{if(!finished){finished=true;cleanup();reject(new Error('Tempo esgotado ao consultar a API. Verifique a implantação e as permissões.'));}},45000);
-const onMessage=e=>{
-  if(e.source!==iframe.contentWindow)return;
-  const origemValida=
-    e.origin==='https://script.google.com'||
-    e.origin==='https://script.googleusercontent.com'||
+const onMessage = e => {
+  const origemValida =
+    e.origin === 'https://script.google.com' ||
+    e.origin === 'https://script.googleusercontent.com' ||
     e.origin.endsWith('.googleusercontent.com');
-  if(!origemValida)return;
-  if(!e.data||e.data.requestId!==id)return;
-  finished=true;
+
+  if (!origemValida) return;
+  if (!e.data || e.data.requestId !== id) return;
+
+  finished = true;
   clearTimeout(timer);
   cleanup();
-  if(e.data.ok)resolve(e.data.result);
-  else reject(new Error(e.data.error||'Erro na API.'));
+
+  if (e.data.ok) {
+    resolve(e.data.result);
+  } else {
+    reject(new Error(e.data.error || 'Erro na API.'));
+  }
 };
  window.addEventListener('message',onMessage);document.body.appendChild(iframe);document.body.appendChild(form);form.submit();
  });}
