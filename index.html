@@ -342,7 +342,21 @@ function apiCall(action,args=[]){return new Promise((resolve,reject)=>{
  const input=document.createElement('input');input.type='hidden';input.name='payload';input.value=JSON.stringify(payload);form.appendChild(input);
  let finished=false;const cleanup=()=>{window.removeEventListener('message',onMessage);form.remove();iframe.remove();};
  const timer=setTimeout(()=>{if(!finished){finished=true;cleanup();reject(new Error('Tempo esgotado ao consultar a API. Verifique a implantação e as permissões.'));}},45000);
- const onMessage=e=>{if(e.origin!=='https://script.googleusercontent.com'&&e.origin!=='https://script.google.com')return;if(!e.data||e.data.requestId!==id)return;finished=true;clearTimeout(timer);cleanup();if(e.data.ok)resolve(e.data.result);else reject(new Error(e.data.error||'Erro na API.'));};
+ const onMessage=e=>{
+  const origemConfiavel=
+    e.origin==='https://script.google.com' ||
+    /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin);
+
+  if(!origemConfiavel || e.source!==iframe.contentWindow)return;
+  if(!e.data || e.data.requestId!==id)return;
+
+  finished=true;
+  clearTimeout(timer);
+  cleanup();
+
+  if(e.data.ok)resolve(e.data.result);
+  else reject(new Error(e.data.error||'Erro na API.'));
+};
  window.addEventListener('message',onMessage);document.body.appendChild(iframe);document.body.appendChild(form);form.submit();
  });}
 async function connectApi(){const url=document.getElementById('apiEndpoint').value.trim(),pin=document.getElementById('apiPin').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){notify('Informe a URL publicada do Apps Script, terminada em /exec.');return;}if(!pin){notify('Informe o PIN de acesso.');return;}API_CFG.url=url;try{const r=await apiCall('apiLogin',[pin]);API_CFG.token=r.token;sessionStorage.setItem('painel_api_url',url);sessionStorage.setItem('painel_api_token',r.token);document.getElementById('apiPin').value='';document.getElementById('apiConnectionStatus').textContent='Autenticado';document.getElementById('apiConnectionStatus').className='status s-green';notify('Conexão autenticada. Carregando dados oficiais.');await refreshDashboard();}catch(e){API_CFG.token='';sessionStorage.removeItem('painel_api_token');document.getElementById('apiConnectionStatus').textContent='Falha na conexão';document.getElementById('apiConnectionStatus').className='status s-red';notify(e.message||e);}}
