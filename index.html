@@ -411,7 +411,58 @@ function apiCall(action,args=[]){
   });
 }
 
-async function connectApi(){const url=document.getElementById('apiEndpoint').value.trim(),pin=document.getElementById('apiPin').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){notify('Informe a URL publicada do Apps Script, terminada em /exec.');return;}if(!pin){notify('Informe o PIN de acesso.');return;}API_CFG.url=url;try{const r=await apiCall('apiLogin',[pin]);API_CFG.token=r.token;sessionStorage.setItem('painel_api_url',url);sessionStorage.setItem('painel_api_token',r.token);document.getElementById('apiPin').value='';document.getElementById('apiConnectionStatus').textContent='Autenticado';document.getElementById('apiConnectionStatus').className='status s-green';notify('Conexão autenticada. Carregando dados oficiais.');await refreshDashboard();}catch(e){API_CFG.token='';sessionStorage.removeItem('painel_api_token');document.getElementById('apiConnectionStatus').textContent='Falha na conexão';document.getElementById('apiConnectionStatus').className='status s-red';notify(e.message||e);}}
+
+async function connectApi(){
+  const url=document.getElementById('apiEndpoint').value.trim();
+  const pin=document.getElementById('apiPin').value.trim();
+
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){
+    notify('Informe a URL publicada do Apps Script, terminada em /exec.');
+    return;
+  }
+
+  if(!pin){
+    notify('Informe o PIN de acesso.');
+    return;
+  }
+
+  API_CFG.url=url;
+
+  try{
+    const r=await apiCall('apiLogin',[pin]);
+
+    if(!r || !r.token){
+      throw new Error('Autenticação não retornou um token válido.');
+    }
+
+    API_CFG.token=r.token;
+
+    const atualizado=await refreshDashboard();
+
+    if(!atualizado){
+      throw new Error('PIN autenticado, mas não foi possível carregar os dados da planilha.');
+    }
+
+    sessionStorage.setItem('painel_api_url',url);
+    sessionStorage.setItem('painel_api_token',r.token);
+
+    document.getElementById('apiPin').value='';
+    document.getElementById('apiConnectionStatus').textContent='Conectado';
+    document.getElementById('apiConnectionStatus').className='status s-green';
+
+    notify('Conexão autenticada. Dados oficiais carregados.');
+
+  }catch(e){
+    API_CFG.token='';
+    sessionStorage.removeItem('painel_api_token');
+
+    document.getElementById('apiConnectionStatus').textContent='Falha na conexão';
+    document.getElementById('apiConnectionStatus').className='status s-red';
+
+    notify(e.message||e);
+  }
+}
+
 async function refreshDashboard(){try{const r=await apiCall('apiDashboard');const b=document.getElementById('connectionBanner');if(b){b.innerHTML='<b>Conectado:</b> planilha oficial acessível · '+r.sheets+' abas monitoradas · '+r.records+' registros lidos.';b.style.background='#edf8f1';b.style.borderColor='#b9dfc7';b.style.color='#276749';}const cards=document.querySelectorAll('#page-overview .kpi');const vals=[r.contractsDue,r.paymentsToday,r.admissions,(r.avgAdmissionIntegration==='—'?'—':r.avgAdmissionIntegration+' dias')];const labels=['Contratos a vencer em 30 dias','Pagamentos previstos hoje','Admissões em andamento','Média admissão até integração'];const subs=['Base CONTRATOS_LOCACAO','Base CONTAS_PAGAR','Base ADMISSOES','Dias corridos · registros integrados'];cards.forEach((c,i)=>{const top=c.querySelector('.kpi-top'),val=c.querySelector('.kpi-value'),foot=c.querySelector('.kpi-foot');if(top)top.childNodes[0].textContent=labels[i]+' ';if(val)val.textContent=vals[i]??0;if(foot)foot.textContent=subs[i];});}catch(e){const b=document.getElementById('connectionBanner');if(b)b.innerHTML='<b>Sem conexão:</b> '+escapeHTML(e.message||e);notify('Não foi possível atualizar os indicadores.');}}
 async function initApp(){if(API_CFG.url&&API_CFG.token){document.getElementById('apiEndpoint').value=API_CFG.url;document.getElementById('apiConnectionStatus').textContent='Sessão anterior';document.getElementById('apiConnectionStatus').className='status s-amber';try{await refreshDashboard();document.getElementById('apiConnectionStatus').textContent='Conectado';document.getElementById('apiConnectionStatus').className='status s-green';}catch(e){}}}
 initApp();
