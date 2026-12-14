@@ -463,7 +463,77 @@ async function connectApi(){
   }
 }
 
-async function refreshDashboard(){try{const r=await apiCall('apiDashboard');const b=document.getElementById('connectionBanner');if(b){b.innerHTML='<b>Conectado:</b> planilha oficial acessível · '+r.sheets+' abas monitoradas · '+r.records+' registros lidos.';b.style.background='#edf8f1';b.style.borderColor='#b9dfc7';b.style.color='#276749';}const cards=document.querySelectorAll('#page-overview .kpi');const vals=[r.contractsDue,r.paymentsToday,r.admissions,(r.avgAdmissionIntegration==='—'?'—':r.avgAdmissionIntegration+' dias')];const labels=['Contratos a vencer em 30 dias','Pagamentos previstos hoje','Admissões em andamento','Média admissão até integração'];const subs=['Base CONTRATOS_LOCACAO','Base CONTAS_PAGAR','Base ADMISSOES','Dias corridos · registros integrados'];cards.forEach((c,i)=>{const top=c.querySelector('.kpi-top'),val=c.querySelector('.kpi-value'),foot=c.querySelector('.kpi-foot');if(top)top.childNodes[0].textContent=labels[i]+' ';if(val)val.textContent=vals[i]??0;if(foot)foot.textContent=subs[i];});}catch(e){const b=document.getElementById('connectionBanner');if(b)b.innerHTML='<b>Sem conexão:</b> '+escapeHTML(e.message||e);notify('Não foi possível atualizar os indicadores.');}}
+
+async function refreshDashboard(){
+  try{
+    const r=await apiCall('apiDashboard');
+
+    if(!r){
+      throw new Error('A API não retornou os dados do painel.');
+    }
+
+    const b=document.getElementById('connectionBanner');
+
+    if(b){
+      b.innerHTML='<b>Conectado:</b> planilha oficial acessível · '+
+        r.sheets+' abas monitoradas · '+
+        r.records+' registros lidos.';
+
+      b.style.background='#edf8f1';
+      b.style.borderColor='#b9dfc7';
+      b.style.color='#276749';
+    }
+
+    const cards=document.querySelectorAll('#page-overview .kpi');
+
+    const vals=[
+      r.contractsDue,
+      r.paymentsToday,
+      r.admissions,
+      (r.avgAdmissionIntegration==='—'
+        ? '—'
+        : r.avgAdmissionIntegration+' dias')
+    ];
+
+    const labels=[
+      'Contratos a vencer em 30 dias',
+      'Pagamentos previstos hoje',
+      'Admissões em andamento',
+      'Média admissão até integração'
+    ];
+
+    const subs=[
+      'Base CONTRATOS_LOCACAO',
+      'Base CONTAS_PAGAR',
+      'Base ADMISSOES',
+      'Dias corridos · registros integrados'
+    ];
+
+    cards.forEach((c,i)=>{
+      const top=c.querySelector('.kpi-top');
+      const val=c.querySelector('.kpi-value');
+      const foot=c.querySelector('.kpi-foot');
+
+      if(top)top.childNodes[0].textContent=labels[i]+' ';
+      if(val)val.textContent=vals[i]??0;
+      if(foot)foot.textContent=subs[i];
+    });
+
+    return true;
+
+  }catch(e){
+    const b=document.getElementById('connectionBanner');
+
+    if(b){
+      b.innerHTML='<b>Sem conexão:</b> '+escapeHTML(e.message||e);
+    }
+
+    notify('Não foi possível atualizar os indicadores: '+(e.message||e));
+
+    return false;
+  }
+}
+
 async function initApp(){if(API_CFG.url&&API_CFG.token){document.getElementById('apiEndpoint').value=API_CFG.url;document.getElementById('apiConnectionStatus').textContent='Sessão anterior';document.getElementById('apiConnectionStatus').className='status s-amber';try{await refreshDashboard();document.getElementById('apiConnectionStatus').textContent='Conectado';document.getElementById('apiConnectionStatus').className='status s-green';}catch(e){}}}
 initApp();
 </script>
